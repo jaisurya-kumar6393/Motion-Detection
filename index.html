@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Motion Detection System</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+            overflow-x: hidden;
+        }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .header { text-align: center; margin-bottom: 40px; color: white; animation: fadeInDown 1s ease-out; }
+        .header h1 {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            background: linear-gradient(45deg, #FFD700, #FFA500);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .connection-status {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+        .connected { background: rgba(76, 175, 80, 0.2); color: #4CAF50; border: 2px solid #4CAF50; }
+        .disconnected { background: rgba(244, 67, 54, 0.2); color: #f44336; border: 2px solid #f44336; }
+        .main-panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 25px;
+            padding: 40px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            backdrop-filter: blur(15px);
+            margin-bottom: 30px;
+            animation: fadeInUp 1s ease-out;
+        }
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+        .btn {
+            padding: 18px 30px;
+            border: none;
+            border-radius: 15px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.4s ease;
+            position: relative;
+            overflow: hidden;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .btn:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
+        .btn-start { background: linear-gradient(45deg, #4CAF50, #45a049); color: white; }
+        .btn-stop { background: linear-gradient(45deg, #f44336, #da190b); color: white; }
+        .btn-calibrate { background: linear-gradient(45deg, #2196F3, #0b7dda); color: white; }
+        .btn-refresh { background: linear-gradient(45deg, #FF9800, #F57C00); color: white; }
+        .btn-purple { background: linear-gradient(45deg, #9C27B0, #7B1FA2); color: white; }
+        .btn-pink { background: linear-gradient(45deg, #E91E63, #C2185B); color: white; }
+        .mouse-control-info {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .mouse-control-info h3 { margin-bottom: 10px; }
+        .mouse-control-info p { font-size: 0.9rem; margin: 5px 0; }
+        .video-section { text-align: center; margin: 40px 0; }
+        .video-container {
+            position: relative;
+            display: inline-block;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+        }
+        .video-overlay {
+            position: absolute; top: 20px; left: 20px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+        }
+        .notification {
+            position: fixed;
+            top: 20px; right: 20px;
+            padding: 15px 25px;
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+            z-index: 1000;
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+        }
+        .notification.show { transform: translateX(0); }
+        .notification.success { background: linear-gradient(45deg, #4CAF50, #45a049); }
+        .notification.error { background: linear-gradient(45deg, #f44336, #da190b); }
+        .mode-popup {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 1000;
+        }
+        .mode-popup-content {
+            background: white; border-radius: 20px; padding: 40px 50px;
+            text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            max-width: 600px;
+        }
+        .mode-popup-content h2 { margin-bottom: 30px; color: #333; font-size: 2rem; }
+        .mode-popup .btn { margin: 10px; min-width: 200px; }
+        .game-panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 25px;
+            padding: 30px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            backdrop-filter: blur(15px);
+            margin-top: 30px;
+        }
+        .game-panel h2 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 2rem;
+        }
+        .game-instructions {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .game-instructions h3 { margin-bottom: 10px; }
+        .game-instructions p { font-size: 0.9rem; margin: 5px 0; }
+        .side-by-side-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            align-items: start;
+        }
+        .camera-side {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 25px;
+            padding: 30px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            backdrop-filter: blur(15px);
+        }
+        .camera-side h3 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+        }
+        @media (max-width: 1200px) {
+            .side-by-side-container {
+                grid-template-columns: 1fr;
+            }
+        }
+        @keyframes fadeInDown { from { opacity: 0; transform: translateY(-30px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎥 Motion Detection System</h1>
+            <p>AI-Powered Hand Gesture Control</p>
+            <div id="connectionStatus" class="connection-status disconnected">🔴 Disconnected from Camera</div>
+        </div>
+
+        <div class="main-panel">
+            <div class="controls">
+                <button class="btn btn-start" onclick="startDetection()">🚀 Start Detection</button>
+                <button class="btn btn-stop" onclick="stopDetection()">⏹️ Stop Detection</button>
+                <button class="btn btn-calibrate" onclick="calibrateBackground()">🎯 Calibrate</button>
+                <button class="btn btn-refresh" onclick="clearCanvas()">🔄 Clear Canvas</button>
+                <button class="btn btn-purple" id="mouseControlBtn" onclick="toggleMouseControl()">🖱️ Mouse Control OFF</button>
+            </div>
+
+            <div id="mouseControlInfo" class="mouse-control-info" style="display:none;">
+                <h3>🖱️ Advanced Mouse Control Active</h3>
+                <p>👉 INDEX FINGER: Move cursor</p>
+                <p>🤏 PINCH: Click</p>
+                <p>✋ OPEN PALM: Scroll mode (move up/down)</p>
+                <p>🤏↔️ SPREAD/PINCH: Zoom in/out</p>
+            </div>
+
+            <div class="video-section">
+                <div class="video-container">
+                    <img id="videoFeed" src="" style="width:100%; max-width:800px; border-radius:20px; display:none;">
+                    <div id="videoPlaceholder" class="video-placeholder" style="color:white; padding:40px;">
+                        📷 Camera Feed Will Appear Here
+                    </div>
+                    <div class="video-overlay">
+                        <div>Status: <span id="videoStatus">Offline</span></div>
+                        <div>FPS: <span id="fps">30</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Temple Run Gaming Section -->
+        <div id="templeRunSection" style="display:none;">
+            <div class="side-by-side-container">
+                <div class="camera-side">
+                    <h3>🎹 Live Camera Feed</h3>
+                    <div style="text-align:center;">
+                        <img id="templeRunVideo" src="" style="width:100%; max-width:500px; border-radius:15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
+                    </div>
+                </div>
+                
+                <div class="game-panel">
+                    <h2>🏃 Temple Run</h2>
+                    <div class="game-instructions">
+                        <h3>🎮 How to Play with INDEX FINGER</h3>
+                        <p>👉 Point with your INDEX FINGER to control</p>
+                        <p>👈👉 Move finger LEFT/RIGHT to switch lanes</p>
+                        <p>👆 Quick UP motion to JUMP over barriers</p>
+                        <p>👇 Move finger DOWN to SLIDE under obstacles</p>
+                        <p>💰 Collect golden coins for bonus points!</p>
+                    </div>
+                    <div style="text-align:center;">
+                        <canvas id="templeRunCanvas" width="500" height="400" style="background:#2a2a2a; border:3px solid #667eea; border-radius:20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3);"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ball Control Gaming Section -->
+        <div id="ballGameSection" style="display:none;">
+            <div class="side-by-side-container">
+                <div class="camera-side">
+                    <h3>🎹 Live Camera Feed</h3>
+                    <div style="text-align:center;">
+                        <img id="ballGameVideo" src="" style="width:100%; max-width:500px; border-radius:15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
+                    </div>
+                </div>
+                
+                <div class="game-panel">
+                    <h2>⚽ Ball Control Game</h2>
+                    <div class="game-instructions">
+                        <h3>🎮 How to Play with INDEX FINGER</h3>
+                        <p>👉 Point with your INDEX FINGER</p>
+                        <p>The ball follows your index finger movements</p>
+                    </div>
+                    <div style="text-align:center;">
+                        <canvas id="ballGameCanvas" width="500" height="400" style="background:#111; border:3px solid #00FFAA; border-radius:20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3);"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Drawing Section -->
+        <div id="drawSection" style="display:none;">
+            <div class="side-by-side-container">
+                <div class="camera-side">
+                    <h3>🎹 Live Camera Feed</h3>
+                    <div style="text-align:center;">
+                        <img id="drawingVideo" src="" style="width:100%; max-width:500px; border-radius:15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
+                    </div>
+                </div>
+                
+                <div class="game-panel">
+                    <h2>✏️ Hand Drawing Mode</h2>
+                    <div class="game-instructions">
+                        <h3>🎨 Drawing with INDEX FINGER</h3>
+                        <p>👉 Point with your INDEX FINGER to draw</p>
+                        <p>Move your finger to create drawings</p>
+                        <p>Click "Clear Canvas" to start fresh</p>
+                    </div>
+                    <div style="text-align:center;">
+                        <canvas id="drawCanvas" width="500" height="400" style="background:white; border:3px solid #764ba2; border-radius:20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3);"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mouse Control Section -->
+        <div id="mouseSection" style="display:none;">
+            <div class="side-by-side-container">
+                <div class="camera-side">
+                    <h3>🎹 Live Camera Feed</h3>
+                    <div style="text-align:center;">
+                        <img id="mouseVideo" src="" style="width:100%; max-width:500px; border-radius:15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
+                    </div>
+                </div>
+                
+                <div class="game-panel">
+                    <h2>🖱️ Mouse Control Mode</h2>
+                    <div class="game-instructions" style="background: linear-gradient(135deg, #9C27B0 0%, #7B1FA2 100%);">
+                        <h3>🖱️ Advanced Mouse Control Gestures</h3>
+                        <p><strong>👆 INDEX FINGER:</strong> Point to move cursor</p>
+                        <p><strong>🤏 PINCH:</strong> Thumb + Index together = CLICK</p>
+                        <p><strong>✋ OPEN PALM:</strong> All fingers extended = SCROLL MODE</p>
+                        <p style="padding-left: 20px;">↕️ Move palm up/down to scroll</p>
+                        <p><strong>🤏➡️👈 ZOOM:</strong> Pinch then spread fingers apart = ZOOM IN</p>
+                        <p><strong>👈➡️🤏 ZOOM:</strong> Spread fingers then pinch = ZOOM OUT</p>
+                        <p>💡 Works with browsers, PDFs, and apps!</p>
+                    </div>
+                    <div style="text-align:center; padding:40px;">
+                        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 60px 40px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
+                            <h3 style="font-size: 3rem; margin-bottom: 20px;">🖱️</h3>
+                            <h2 style="margin-bottom: 20px;">Mouse Control Active</h2>
+                            <p style="font-size: 1.2rem; margin: 10px 0;">Your hand controls everything!</p>
+                            <div id="mouseStatus" style="margin-top: 30px; padding: 20px; background: rgba(255,255,255,0.2); border-radius: 15px;">
+                                <p style="font-size: 1.1rem; margin: 5px 0;">👆 Index Finger: <span id="fingerPos">Detecting...</span></p>
+                                <p style="font-size: 1.1rem; margin: 5px 0;">🤏 Pinch Status: <span id="pinchStatus">Open</span></p>
+                                <p style="font-size: 1.1rem; margin: 5px 0;">✋ Gesture Mode: <span id="gestureMode">Normal</span></p>
+                            </div>
+                            <div style="margin-top: 30px; padding: 20px; background: rgba(255,255,255,0.15); border-radius: 15px;">
+                                <h3 style="margin-bottom: 15px;">🎯 Quick Tips</h3>
+                                <p style="font-size: 0.9rem; margin: 5px 0;">✨ Keep hand 1-2 feet from camera</p>
+                                <p style="font-size: 0.9rem; margin: 5px 0;">💡 Use smooth, steady movements</p>
+                                <p style="font-size: 0.9rem; margin: 5px 0;">🔄 Switch between gestures naturally</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Mode Selection Popup -->
+    <div id="modePopup" class="mode-popup" style="display:none;">
+        <div class="mode-popup-content">
+            <h2>🎯 Select Mode</h2>
+            <button class="btn btn-start" onclick="showGamingOptions()">🎮 Gaming Mode</button>
+            <button class="btn btn-calibrate" onclick="selectMode('drawing')">✏️ Drawing Mode</button>
+            <button class="btn btn-purple" onclick="selectMode('mouse')">🖱️ Mouse Control Mode</button>
+            <button class="btn btn-stop" onclick="closePopup()">❌ Cancel</button>
+        </div>
+    </div>
+
+    <!-- Gaming Sub-Menu Popup -->
+    <div id="gamingPopup" class="mode-popup" style="display:none;">
+        <div class="mode-popup-content">
+            <h2>🎮 Choose Your Game</h2>
+            <button class="btn btn-purple" onclick="selectGame('templerun')">🏃 Temple Run</button>
+            <button class="btn btn-pink" onclick="selectGame('ballgame')">⚽ Ball Control</button>
+            <button class="btn btn-stop" onclick="backToMainMenu()">⬅️ Back</button>
+        </div>
+    </div>
+
+    <div id="notification" class="notification"></div>
+
+    <script>
+let detectionActive = false;
+let statusInterval = null;
+let currentMode = null;
+let currentGame = null;
+let handPolling = null;
+let mouseControlActive = false;
+
+function showNotification(message, type='success') {
+    const notification = document.getElementById('notification');
+    notification.textContent = message;
+    notification.className = `notification ${type} show`;
+    setTimeout(()=>{ notification.classList.remove('show'); }, 3000);
+}
+
+function updateConnectionStatus() {
+    fetch('/api/status')
+        .then(res => res.json())
+        .then(data => {
+            const statusEl = document.getElementById('connectionStatus');
+            
+            if (data.camera_initialized && data.camera_available) {
+                statusEl.className = 'connection-status connected';
+                statusEl.innerHTML = '🟢 Camera Connected';
+            } else if (data.camera_initialized && !data.camera_available) {
+                statusEl.className = 'connection-status disconnected';
+                statusEl.innerHTML = '⚠️ Camera Initialized but Not Available';
+            } else {
+                statusEl.className = 'connection-status disconnected';
+                statusEl.innerHTML = '🔴 Camera Not Initialized';
+            }
+        })
+        .catch((err) => {
+            console.error('Status check failed:', err);
+            const statusEl = document.getElementById('connectionStatus');
+            statusEl.className = 'connection-status disconnected';
+            statusEl.innerHTML = '🔴 Server Not Responding';
+        });
+}
+
+setInterval(updateConnectionStatus, 2000);
+updateConnectionStatus();
+
+async function startDetection() {
+    document.getElementById('modePopup').style.display = 'flex';
+}
+
+function closePopup() {
+    document.getElementById('modePopup').style.display = 'none';
+    document.getElementById('gamingPopup').style.display = 'none';
+}
+
+function showGamingOptions() {
+    document.getElementById('modePopup').style.display = 'none';
+    document.getElementById('gamingPopup').style.display = 'flex';
+}
+
+function backToMainMenu() {
+    document.getElementById('gamingPopup').style.display = 'none';
+    document.getElementById('modePopup').style.display = 'flex';
+}
+
+async function selectGame(game) {
+    currentMode = 'gaming';
+    currentGame = game;
+    closePopup();
+    
+    const gameName = game === 'templerun' ? 'Temple Run' : 'Ball Control';
+    showNotification(`Selected ${gameName}`, 'success');
+
+    const response = await fetch('/api/start-detection', { method: 'POST' });
+    const data = await response.json();
+    if (data.success) {
+        detectionActive = true;
+        startVideoFeed();
+
+        if (game === 'templerun') startTempleRunGame();
+        else if (game === 'ballgame') startBallGame();
+    } else {
+        showNotification('Failed to start detection: ' + (data.error || 'Unknown error'), 'error');
+    }
+}
+
+async function selectMode(mode) {
+    currentMode = mode;
+    currentGame = null;
+    closePopup();
+    console.log('Mode selected:', mode);
+    showNotification(`Starting ${mode.toUpperCase()} mode...`, 'success');
+
+    try {
+        const response = await fetch('/api/start-detection', { method: 'POST' });
+        const data = await response.json();
+        
+        console.log('Start detection response:', data);
+        
+        if (data.success) {
+            detectionActive = true;
+            
+            startVideoFeed();
+            
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            if (mode === 'drawing') {
+                startDrawingCanvas();
+            } else if (mode === 'mouse') {
+                await startMouseControlMode();
+            }
+            
+            showNotification(`${mode.toUpperCase()} mode ready!`, 'success');
+        } else {
+            console.error('Detection start failed:', data.error);
+            showNotification('Failed to start: ' + (data.error || 'Unknown error'), 'error');
+            currentMode = null;
+        }
+    } catch (error) {
+        console.error('Error starting mode:', error);
+        showNotification('Error: ' + error.message, 'error');
+        currentMode = null;
+    }
+}
+
+async function stopDetection() {
+    await fetch('/api/stop-detection', { method: 'POST' });
+    
+    if (mouseControlActive) {
+        await fetch('/api/mouse-control/stop', { method: 'POST' });
+        mouseControlActive = false;
+        document.getElementById('mouseControlBtn').textContent = '🖱️ Mouse Control OFF';
+        document.getElementById('mouseControlBtn').className = 'btn btn-purple';
+        document.getElementById('mouseControlInfo').style.display = 'none';
+    }
+    
+    detectionActive = false;
+    clearInterval(handPolling);
+    document.getElementById('videoFeed').style.display = 'none';
+    document.getElementById('videoPlaceholder').style.display = 'block';
+    document.getElementById('templeRunSection').style.display = 'none';
+    document.getElementById('ballGameSection').style.display = 'none';
+    document.getElementById('drawSection').style.display = 'none';
+    document.getElementById('mouseSection').style.display = 'none';
+    document.getElementById('videoStatus').textContent = 'Offline';
+    currentMode = null;
+    currentGame = null;
+    showNotification('Detection stopped', 'success');
+}
+
+function calibrateBackground() {
+    showNotification('Calibration skipped (gesture mode)', 'success');
+}
+
+function clearCanvas() {
+    if (currentMode === 'drawing') {
+        const canvas = document.getElementById('drawCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        showNotification('Canvas cleared', 'success');
+    } else if (currentMode === 'gaming') {
+        showNotification('Use hand gesture UP to restart game', 'success');
+    } else {
+        showNotification('No active canvas to clear', 'error');
+    }
+}
+
+async function toggleMouseControl() {
+    const btn = document.getElementById('mouseControlBtn');
+    const infoBox = document.getElementById('mouseControlInfo');
+    
+    if (!detectionActive) {
+        showNotification('Please start detection first!', 'error');
+        return;
+    }
+    
+    try {
+        if (!mouseControlActive) {
+            const response = await fetch('/api/mouse-control/start', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                mouseControlActive = true;
+                btn.textContent = '🖱️ Mouse Control ON';
+                btn.className = 'btn btn-start';
+                infoBox.style.display = 'block';
+                showNotification('Mouse Control Enabled! Try all gestures', 'success');
+            } else {
+                showNotification('Failed to start mouse control', 'error');
+            }
+        } else {
+            const response = await fetch('/api/mouse-control/stop', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                mouseControlActive = false;
+                btn.textContent = '🖱️ Mouse Control OFF';
+                btn.className = 'btn btn-purple';
+                infoBox.style.display = 'none';
+                showNotification('Mouse Control Disabled', 'success');
+            } else {
+                showNotification('Failed to stop mouse control', 'error');
+            }
+        }
+    } catch (error) {
+        console.error('Mouse control error:', error);
+        showNotification('Error toggling mouse control', 'error');
+    }
+}
+
+function startVideoFeed() {
+    const videoImg = document.getElementById('videoFeed');
+    const placeholder = document.getElementById('videoPlaceholder');
+    const videoSrc = '/video_feed?' + new Date().getTime();
+    
+    videoImg.src = videoSrc;
+    videoImg.style.display = 'block';
+    placeholder.style.display = 'none';
+    document.getElementById('videoStatus').textContent = 'Online';
+    
+    if (currentMode === 'gaming') {
+        if (currentGame === 'templerun') {
+            const trVideo = document.getElementById('templeRunVideo');
+            trVideo.src = videoSrc;
+            trVideo.style.display = 'block';
+        } else if (currentGame === 'ballgame') {
+            const bgVideo = document.getElementById('ballGameVideo');
+            bgVideo.src = videoSrc;
+            bgVideo.style.display = 'block';
+        }
+    } else if (currentMode === 'drawing') {
+        const drawVideo = document.getElementById('drawingVideo');
+        drawVideo.src = videoSrc;
+        drawVideo.style.display = 'block';
+    } else if (currentMode === 'mouse') {
+        const mouseVideo = document.getElementById('mouseVideo');
+        mouseVideo.src = videoSrc;
+        mouseVideo.style.display = 'block';
+    }
+}
+
+function startTempleRunGame() {
+    document.getElementById('templeRunSection').style.display = 'block';
+    document.getElementById('ballGameSection').style.display = 'none';
+    document.getElementById('drawSection').style.display = 'none';
+    document.getElementById('mouseSection').style.display = 'none';
+
+    const canvas = document.getElementById('templeRunCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    let gameState = { running: true, score: 0, speed: 5, gameOver: false };
+    const player = {
+        x: 100, y: 300, width: 40, height: 60, lane: 1,
+        jumping: false, sliding: false, jumpHeight: 0, velocityY: 0, gravity: 0.8
+    };
+    
+    const lanes = [150, 300, 450];
+    let obstacles = [];
+    let lastObstacleTime = Date.now();
+    let coins = [];
+    let lastCoinTime = Date.now();
+    let handX = 0, handY = 0, lastHandY = 240;
+    
+    function createObstacle() {
+        const lane = Math.floor(Math.random() * 3);
+        const type = Math.random() > 0.5 ? 'barrier' : 'low';
+        obstacles.push({
+            x: canvas.width,
+            y: type === 'barrier' ? 280 : 320,
+            width: 40,
+            height: type === 'barrier' ? 80 : 40,
+            lane: lane,
+            type: type
+        });
+    }
+    
+    function createCoin() {
+        const lane = Math.floor(Math.random() * 3);
+        coins.push({ x: canvas.width, y: 250, radius: 15, lane: lane, collected: false });
+    }
+    
+    function updatePlayerFromHand(hx, hy) {
+        if (!hx || !hy) return;
+        handX = hx; handY = hy;
+        
+        if (hx < 200) player.lane = 0;
+        else if (hx < 400) player.lane = 1;
+        else player.lane = 2;
+        
+        player.x = lanes[player.lane] - player.width / 2;
+        
+        if (!player.jumping && !player.sliding && lastHandY - hy > 80) {
+            player.jumping = true;
+            player.velocityY = -15;
+        }
+        
+        if (!player.jumping && hy > 300) {
+            player.sliding = true;
+            setTimeout(() => { player.sliding = false; }, 500);
+        }
+        
+        lastHandY = hy;
+    }
+    
+    function updateGame() {
+        if (gameState.gameOver) return;
+        
+        gameState.score += 1;
+        if (gameState.score % 500 === 0 && gameState.speed < 12) {
+            gameState.speed += 0.5;
+        }
+        
+        if (player.jumping) {
+            player.velocityY += player.gravity;
+            player.jumpHeight += player.velocityY;
+            player.y = 300 - player.jumpHeight;
+            
+            if (player.y >= 300) {
+                player.y = 300;
+                player.jumping = false;
+                player.jumpHeight = 0;
+                player.velocityY = 0;
+            }
+        }
+        
+        if (Date.now() - lastObstacleTime > 1500) {
+            createObstacle();
+            lastObstacleTime = Date.now();
+        }
+        
+        if (Date.now() - lastCoinTime > 800) {
+            createCoin();
+            lastCoinTime = Date.now();
+        }
+        
+        obstacles.forEach((obs, index) => {
+            obs.x -= gameState.speed;
+            
+            if (obs.x < player.x + player.width && 
+                obs.x + obs.width > player.x &&
+                obs.lane === player.lane) {
+                
+                if (obs.type === 'barrier' && !player.jumping) {
+                    gameState.gameOver = true;
+                } else if (obs.type === 'low' && !player.sliding && player.y >= 300) {
+                    gameState.gameOver = true;
+                }
+            }
+            
+            if (obs.x + obs.width < 0) obstacles.splice(index, 1);
+        });
+        
+        coins.forEach((coin, index) => {
+            coin.x -= gameState.speed;
+            
+            const coinX = lanes[coin.lane];
+            if (!coin.collected && 
+                Math.abs(coinX - (player.x + player.width/2)) < 30 &&
+                Math.abs(coin.y - (player.y + player.height/2)) < 40) {
+                coin.collected = true;
+                gameState.score += 50;
+            }
+            
+            if (coin.x + coin.radius < 0) coins.splice(index, 1);
+        });
+    }
+    
+    function drawGame() {
+        ctx.fillStyle = '#2a2a2a';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.strokeStyle = '#444';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+            const x = 50 + i * 150;
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, canvas.height);
+            ctx.stroke();
+        }
+        
+        ctx.fillStyle = '#1a1a1a';
+        ctx.fillRect(0, 360, canvas.width, 40);
+        
+        if (player.sliding) {
+            ctx.fillStyle = '#00FFAA';
+            ctx.fillRect(player.x, player.y + 30, player.width, 30);
+            ctx.beginPath();
+            ctx.arc(player.x + player.width/2, player.y + 20, 12, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillStyle = '#00FFAA';
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            ctx.beginPath();
+            ctx.arc(player.x + player.width/2, player.y - 10, 15, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        
+        obstacles.forEach(obs => {
+            ctx.fillStyle = '#FF4444';
+            ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+            ctx.strokeStyle = '#AA0000';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
+        });
+        
+        coins.forEach(coin => {
+            if (!coin.collected) {
+                const coinX = lanes[coin.lane];
+                ctx.fillStyle = '#FFD700';
+                ctx.beginPath();
+                ctx.arc(coinX, coin.y, coin.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#FFA500';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+        });
+        
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 24px Arial';
+        ctx.textAlign = 'left';
+        ctx.fillText('Score: ' + Math.floor(gameState.score / 10), 10, 30);
+        ctx.fillText('Speed: ' + gameState.speed.toFixed(1) + 'x', 10, 60);
+        
+        if (handX && handY) {
+            ctx.fillStyle = '#00FF00';
+            ctx.font = '16px Arial';
+            ctx.fillText('✋ Hand Tracking', 350, 30);
+        } else {
+            ctx.fillStyle = '#FF0000';
+            ctx.font = '16px Arial';
+            ctx.fillText('❌ No Hand', 350, 30);
+        }
+        
+        if (gameState.gameOver) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#FF4444';
+            ctx.font = 'bold 48px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('GAME OVER', canvas.width/2, canvas.height/2 - 60);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '28px Arial';
+            ctx.fillText('Final Score: ' + Math.floor(gameState.score / 10), canvas.width/2, canvas.height/2);
+            ctx.font = '20px Arial';
+            ctx.fillStyle = '#FFD700';
+            ctx.fillText('Move hand UP quickly to restart', canvas.width/2, canvas.height/2 + 50);
+            ctx.textAlign = 'left';
+        }
+    }
+    
+    function gameLoop() {
+        if (!gameState.running) return;
+        updateGame();
+        drawGame();
+        requestAnimationFrame(gameLoop);
+    }
+    
+    handPolling = setInterval(async () => {
+        try {
+            const res = await fetch('/api/hand');
+            const data = await res.json();
+            
+            if (data.x && data.y) {
+                const hx = (data.x / 640) * canvas.width;
+                const hy = (data.y / 480) * canvas.height;
+                
+                if (gameState.gameOver && hy < 100) {
+                    gameState.gameOver = false;
+                    gameState.score = 0;
+                    gameState.speed = 5;
+                    obstacles = [];
+                    coins = [];
+                    player.lane = 1;
+                    player.jumping = false;
+                    player.sliding = false;
+                    player.y = 300;
+                    player.x = lanes[1] - player.width / 2;
+                    lastHandY = 240;
+                    showNotification('Game Restarted!', 'success');
+                }
+                
+                updatePlayerFromHand(hx, hy);
+            }
+        } catch (err) {
+            console.error('Hand polling error:', err);
+        }
+    }, 50);
+    
+    gameLoop();
+    showNotification('Temple Run Started!', 'success');
+}
+
+function startBallGame() {
+    document.getElementById('ballGameSection').style.display = 'block';
+    document.getElementById('templeRunSection').style.display = 'none';
+    document.getElementById('drawSection').style.display = 'none';
+    document.getElementById('mouseSection').style.display = 'none';
+
+    const canvas = document.getElementById('ballGameCanvas');
+    const ctx = canvas.getContext('2d');
+    let ball = { x: 300, y: 200, r: 20, color: '#00FFAA' };
+
+    function drawBall() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+        ctx.fillStyle = ball.color;
+        ctx.fill();
+        ctx.closePath();
+        
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '20px Arial';
+        ctx.fillText('Move your hand to control the ball', 10, 30);
+    }
+
+    handPolling = setInterval(async () => {
+        try {
+            const res = await fetch('/api/hand');
+            const data = await res.json();
+
+            if (data.x && data.y) {
+                ball.x = (data.x / 640) * canvas.width;
+                ball.y = (data.y / 480) * canvas.height;
+            }
+            drawBall();
+        } catch (err) {
+            console.error('Hand polling error:', err);
+        }
+    }, 50);
+
+    drawBall();
+    showNotification('Ball Control Started!', 'success');
+}
+
+function startDrawingCanvas() {
+    console.log('Starting drawing mode...');
+    document.getElementById('drawSection').style.display = 'block';
+    document.getElementById('templeRunSection').style.display = 'none';
+    document.getElementById('ballGameSection').style.display = 'none';
+    document.getElementById('mouseSection').style.display = 'none';
+
+    const canvas = document.getElementById('drawCanvas');
+    const ctx = canvas.getContext('2d');
+    let lastX = null, lastY = null;
+    let drawingActive = true;
+
+    handPolling = setInterval(async () => {
+        if (!drawingActive) return;
+        
+        try {
+            const res = await fetch('/api/hand');
+            const data = await res.json();
+
+            if (data.x && data.y) {
+                const x = (data.x / 640) * canvas.width;
+                const y = (data.y / 480) * canvas.height;
+
+                if (lastX !== null && lastY !== null) {
+                    ctx.beginPath();
+                    ctx.moveTo(lastX, lastY);
+                    ctx.lineTo(x, y);
+                    ctx.strokeStyle = '#764ba2';
+                    ctx.lineWidth = 4;
+                    ctx.lineCap = 'round';
+                    ctx.stroke();
+                }
+                lastX = x; 
+                lastY = y;
+                
+                ctx.fillStyle = '#FF00FF';
+                ctx.beginPath();
+                ctx.arc(x, y, 6, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                lastX = null; 
+                lastY = null;
+            }
+        } catch (err) {
+            console.error('Hand polling error in drawing mode:', err);
+        }
+    }, 50);
+    
+    showNotification('Drawing Mode Started! Move your index finger to draw', 'success');
+}
+
+async function startMouseControlMode() {
+    console.log('Starting mouse control mode...');
+    document.getElementById('mouseSection').style.display = 'block';
+    document.getElementById('drawSection').style.display = 'none';
+    document.getElementById('templeRunSection').style.display = 'none';
+    document.getElementById('ballGameSection').style.display = 'none';
+
+    try {
+        const response = await fetch('/api/mouse-control/start', { method: 'POST' });
+        const data = await response.json();
+        
+        if (data.success) {
+            mouseControlActive = true;
+            console.log('Mouse control activated on backend');
+            
+            handPolling = setInterval(async () => {
+                try {
+                    const res = await fetch('/api/hand');
+                    const handData = await res.json();
+
+                    const fingerPos = document.getElementById('fingerPos');
+                    const pinchStatus = document.getElementById('pinchStatus');
+                    const gestureMode = document.getElementById('gestureMode');
+                    
+                    if (handData.x && handData.y) {
+                        fingerPos.textContent = `X: ${handData.x}, Y: ${handData.y}`;
+                        fingerPos.style.color = '#00FF00';
+                    } else {
+                        fingerPos.textContent = 'No hand detected';
+                        fingerPos.style.color = '#FF6B6B';
+                    }
+                } catch (err) {
+                    console.error('Hand polling error in mouse mode:', err);
+                }
+            }, 100);
+            
+            showNotification('Mouse Control Active! Try all gestures', 'success');
+        } else {
+            showNotification('Failed to activate mouse control: ' + data.error, 'error');
+            currentMode = null;
+        }
+    } catch (error) {
+        console.error('Error activating mouse control:', error);
+        showNotification('Error: ' + error.message, 'error');
+        currentMode = null;
+    }
+}
+</script>
+</body>
+</html>
